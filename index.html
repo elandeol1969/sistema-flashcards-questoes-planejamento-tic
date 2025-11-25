@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estudo Interativo - Planejamento de TIC no Setor Público</title>
+    <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Warm Neutral (Gray/White/Teal) -->
+    <!-- Application Structure Plan: Designed a 6-tab SPA structure ('Visão Geral', 'Planejamento (PETI/PDTI)', 'Execução e Gestão', 'Governança e Suporte', 'Flashcards', 'Simulado') to facilitate user tasks: consumption (first four tabs) and active learning/review (last two tabs). The Simulado tab now offers instant feedback (green/red highlights) upon selection for immediate learning reinforcement. Key interactions include the global 'Highlight Dicas' toggle, interactive HTML/CSS diagrams (for relationships), Chart.js visualizations (for financial concepts), flashcard single-card navigation, and a robust quiz engine with immediate feedback. -->
+    <!-- Visualization & Content Choices: Report Info: TCO/ROI, FinOps concepts. Goal: Inform/Compare. Viz: Example charts (Stacked Bar for TCO, Line for FinOps) using Chart.js/Canvas. Interaction: Tooltips on hover. Justification: Visually demonstrates complex financial concepts. | Report Info: PETI/PDTI relationship, Política/Norma/Padrão hierarchy, FinOps Cycle. Goal: Organize/Inform. Viz: HTML/CSS Flex/Grid diagrams. Interaction: N/A. Justification: Shows relationships more effectively than text. | Report Info: 'Dica de Concurso' blocks. Goal: Highlight. Viz: JS-toggled CSS class. Interaction: Global button click. Justification: Adds high value for the user's study goal. | New: Flashcards/Simulado. Goal: Test/Review. Viz: Interactive single HTML card and expanded multiple-choice list. Interaction: Click-to-flip, next/previous/shuffle, instant answer feedback, results calculation. Justification: Essential active learning tools for contest prep. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        .tab-button[aria-selected="true"] {
+            border-color: #0d9488; /* teal-600 */
+            background-color: #f0fdfa; /* teal-50 */
+            color: #134e4a; /* teal-900 */
+            font-weight: 600;
+        }
+        .tab-button[aria-selected="false"] {
+            border-color: transparent;
+            color: #4b5563; /* gray-600 */
+        }
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+                max-height: 350px;
+            }
+        }
+        .dica-concurso {
+            border: 2px solid #fdba74; /* orange-300 */
+            background-color: #fff7ed; /* orange-50 */
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+            transition: all 0.3s ease;
+        }
+        .dica-concurso.highlight-dica {
+            box-shadow: 0 0 15px 5px #fdba74; /* orange-300 glow */
+            transform: scale(1.02);
+        }
+        .dica-concurso-title {
+            font-weight: 700;
+            color: #c2410c; /* orange-700 */
+        }
+        .accordion-button {
+            background-color: #f9fafb; /* gray-50 */
+            border: 1px solid #e5e7eb; /* gray-200 */
+            width: 100%;
+            text-align: left;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            color: #1f2937; /* gray-800 */
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .accordion-button:hover {
+            background-color: #f3f4f6; /* gray-100 */
+        }
+        .accordion-content {
+            display: none;
+            padding: 1rem;
+            border: 1px solid #e5e7eb; /* gray-200 */
+            border-top: 0;
+            border-radius: 0 0 0.5rem 0.5rem;
+            background-color: #ffffff;
+        }
+        .accordion-content.active {
+            display: block;
+        }
+        .diagram-box {
+            background-color: #f0fdfa; /* teal-50 */
+            border: 2px solid #0d9488; /* teal-600 */
+            color: #134e4a; /* teal-900 */
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-weight: 600;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .diagram-arrow {
+            font-size: 2.5rem;
+            color: #0d9488; /* teal-600 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0.5rem 0;
+        }
+
+        /* Flashcard specific styles */
+        .flashcard-card {
+            perspective: 1000px;
+            height: 250px; 
+            width: 100%;
+            max-width: 600px; 
+            margin: 0 auto;
+            cursor: pointer;
+        }
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 4px 12px 0 rgba(0,0,0,0.15); 
+            border-radius: 0.75rem;
+        }
+        .flashcard-card.flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .flashcard-front {
+            background-color: #ffffff;
+            color: #1f2937;
+        }
+        .flashcard-back {
+            background-color: #0d9488; /* teal-600 */
+            color: white;
+            transform: rotateY(180deg);
+        }
+        .flashcard-question {
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+        .flashcard-answer {
+            font-weight: 400;
+            font-size: 1.1rem;
+        }
+
+        /* Simulado specific styles */
+        .question-card {
+            background-color: #ffffff;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 4px 0 rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+        .option-label {
+            display: block;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .option-label:hover:not(.disabled) {
+            background-color: #f3f4f6;
+        }
+        .option-input:checked + .option-label {
+            background-color: #f0fdfa; /* teal-50 */
+            border-color: #0d9488; /* teal-600 */
+            font-weight: 500;
+        }
+        .correct-answer-feedback {
+            background-color: #d1fae5; /* green-100 */
+            border-color: #059669; /* green-600 */
+            color: #059669; /* green-600 */
+            font-weight: 600;
+        }
+        .wrong-answer-feedback {
+            background-color: #fee2e2; /* red-100 */
+            border-color: #ef4444; /* red-500 */
+            color: #ef4444; /* red-500 */
+            font-weight: 600;
+        }
+        .option-label.disabled {
+            cursor: default;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-md sticky top-0 z-10">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col sm:flex-row justify-between items-center py-4">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-teal-800">
+                        Planejamento de TIC no Setor Público
+                    </h1>
+                    <h3 class="text-2xl sm:text-3xl font-bold text-teal-800">
+                        Guia de Estudo Interativo
+                    </h3>
+                    <div class="flex items-center space-x-4 mt-4 sm:mt-0">
+                        <span class="text-sm font-medium text-gray-700">CPU-PE 2025 - Analista de TIC</span>
+                        <button id="highlight-dicas-btn" class="text-sm bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Destacar Dicas
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Tab Navigation -->
+                <nav class="border-b border-gray-200">
+                    <div role="tablist" class="flex flex-wrap -mb-px">
+                        <button role="tab" aria-selected="true" data-target="tab-visao-geral" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Visão Geral
+                        </button>
+                        <button role="tab" aria-selected="false" data-target="tab-planejamento" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Planejamento (PETI/PDTI)
+                        </button>
+                        <button role="tab" aria-selected="false" data-target="tab-execucao" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Execução e Gestão
+                        </button>
+                        <button role="tab" aria-selected="false" data-target="tab-governanca" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Governança e Suporte
+                        </button>
+                         <button role="tab" aria-selected="false" data-target="tab-flashcards" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Flashcards (Revisão)
+                        </button>
+                        <button role="tab" aria-selected="false" data-target="tab-simulado" class="tab-button text-xs sm:text-sm font-medium py-3 px-2 sm:px-4 border-b-2">
+                            Simulado (Teste)
+                        </button>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="container mx-auto p-4 sm:p-6 lg:p-8">
+            
+            <!-- Tab Panel: Visão Geral (Original Content) -->
+            <section id="tab-visao-geral" class="tab-panel active">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Visão Geral: A TI como Vetor Estratégico</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Esta seção aborda os fundamentos do uso da Tecnologia da Informação no setor público. Exploramos como a TI deixou de ser apenas um suporte operacional para se tornar um pilar central da transformação digital e da governança, focando na entrega de valor direto ao cidadão e na eficiência da máquina pública.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Card: Uso da TI -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">Uso da TI para Apoiar Órgãos Públicos</h3>
+                        <p class="text-gray-600 mb-4">A TI é o principal habilitador para que os órgãos públicos alcancem seus objetivos estratégicos. Isso se materializa em várias frentes:</p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700">
+                            <li><strong>Eficiência Operacional:</strong> Automação de processos (Ex: Processo Eletrônico Nacional - PEN).</li>
+                            <li><strong>Transparência e Accountability:</strong> Portais da Transparência (LAI) e Dados Abertos.</li>
+                            <li><strong>Entrega de Serviços ao Cidadão:</strong> Digitalização e centralização de serviços (Ex: Plataforma Gov.br).</li>
+                            <li><strong>Apoio à Decisão:</strong> Uso de Business Intelligence e Analytics para formular políticas públicas.</li>
+                            <li><strong>Integração e Interoperabilidade:</strong> Garantir que sistemas de diferentes órgãos se comuniquem.</li>
+                        </ul>
+                        <div class="dica-concurso">
+                            <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                            <p>A banca examinadora espera a visão da TI como **parceira estratégica da área de negócio** (o órgão público) para entregar valor à sociedade, e não apenas como um centro de custo ou "suporte técnico".</p>
+                        </div>
+                    </div>
+
+                    <!-- Card: Governança e Transformação Digital -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">Governança Digital vs. Transformação Digital</h3>
+                        <p class="text-gray-600 mb-4">Embora relacionados, esses conceitos são distintos e cruciais:</p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800">Governança Digital</h4>
+                        <p class="text-gray-700 mb-3">Refere-se ao **conjunto de estruturas, regras e mecanismos** que asseguram que o uso da tecnologia esteja alinhado aos objetivos do órgão e às necessidades da sociedade. É o "como" as decisões são tomadas.</p>
+
+                        <h4 class="text-lg font-semibold text-gray-800">Transformação Digital</h4>
+                        <p class="text-gray-700 mb-3">É o **processo de mudança cultural e operacional** que utiliza a tecnologia digital para redesenhar fundamentalmente os serviços, com foco total na experiência do cidadão. Não é apenas digitalizar um formulário, é repensar o serviço.</p>
+
+                        <div class="dica-concurso">
+                            <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                            <p>Governança Digital é a **estrutura de decisão**; Transformação Digital é o **processo de mudança**. O Decreto nº 10.332/2020 (Estratégia de Governo Digital) é leitura obrigatória por ser o principal instrumento de Governança Digital federal.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Panel: Planejamento (PETI/PDTI) (Original Content) -->
+            <section id="tab-planejamento" class="tab-panel">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Planejamento Estratégico (PETI) e Tático (PDTI)</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Esta é a essência do planejamento de TIC. O Plano Estratégico (PETI) define a visão de longo prazo e "o que" fazer, alinhado à estratégia do órgão. O Plano Diretor (PDTI) detalha o "como" executar essa visão no curto/médio prazo, sendo a ferramenta tática e operacional que justifica gastos e ações.
+                </p>
+
+                <!-- Diagrama de Alinhamento -->
+                <div class="bg-white p-6 rounded-lg shadow-lg mb-6">
+                    <h3 class="text-2xl font-semibold text-teal-700 mb-4 text-center">Alinhamento Estratégico e Tático</h3>
+                    <div class="flex flex-col md:flex-row items-center justify-center space-y-4 md:space-y-0 md:space-x-4">
+                        <div class="diagram-box w-full md:w-1/4">Plano Estratégico Institucional (PEI) / Plano Plurianual (PPA)</div>
+                        <div class="diagram-arrow md:-rotate-90">⬇️</div>
+                        <div class="diagram-box w-full md:w-1/4">Plano Estratégico de TI (PETI)<br>(Longo Prazo: O Quê?)</div>
+                        <div class="diagram-arrow md:-rotate-90">⬇️</div>
+                        <div class="diagram-box w-full md:w-1/4">Plano Diretor de TI (PDTI)<br>(Curto Prazo: Como?)</div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Card: PETI -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">PETI - Plano Estratégico de TI</h3>
+                        <p class="text-gray-600 mb-4">Define a direção de longo prazo (3-5 anos). Seus componentes-chave são:</p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700">
+                            <li><strong>Visão de TI:</strong> Aonde a TI quer chegar.</li>
+                            <li><strong>Objetivos Estratégicos de TI:</strong> Grandes resultados alinhados ao PEI do órgão.</li>
+                            <li><strong>Mapa Estratégico:</strong> Representação visual (ex: BSC) que conecta os objetivos.</li>
+                            <li><strong>Metas e Indicadores:</strong> Como medir o sucesso em alcançar os objetivos.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Card: PDTI -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">PDTI - Plano Diretor de TI</h3>
+                        <p class="text-gray-600 mb-4">Plano tático-operacional (1-2 anos) que detalha a execução. Seus componentes são:</p>
+                        
+                        <div class="space-y-2 accordion-container">
+                            <button class="accordion-button">1. Diagnóstico (Análise SWOT)</button>
+                            <div class="accordion-content"><p>Onde estamos? (Forças, Fraquezas, Oportunidades, Ameaças)</p></div>
+                            
+                            <button class="accordion-button">2. Necessidades (Análise de GAPs)</button>
+                            <div class="accordion-content"><p>O que falta para sairmos do 'Diagnóstico' e atingirmos o 'PETI'?</p></div>
+                            
+                            <button class="accordion-button">3. Priorização</button>
+                            <div class="accordion-content"><p>Definição do que é mais importante. Métodos comuns: Matriz GUT, Risco vs. Benefício.</p></div>
+                            
+                            <button class="accordion-button">4. Portfólio de Projetos e Soluções</button>
+                            <div class="accordion-content"><p>A lista de projetos e aquisições que serão executados.</p></div>
+                            
+                            <button class="accordion-button">5. Planos de Ação</button>
+                            <div class="accordion-content"><p>Detalhamento de como executar (Plano de Contratações, de Pessoas, de Segurança, etc.).</p></div>
+                            
+                            <button class="accordion-button">6. Indicadores de Monitoramento</button>
+                            <div class="accordion-content"><p>Métricas para o *próprio PDTI* (ex: % de projetos executados no prazo).</p></div>
+                        </div>
+                        
+                        <div class="dica-concurso mt-4">
+                            <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                            <p>O TCU fiscaliza ativamente a existência e o cumprimento dos PDTI. O PDTI é o instrumento que legitima a despesa de TI no setor público.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Panel: Execução e Gestão (Original Content) -->
+            <section id="tab-execucao" class="tab-panel">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Execução e Gestão de Portfólio, Risco e Mudança</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Ter um plano não é suficiente; a execução é fundamental. Esta seção detalha como as demandas são gerenciadas desde sua concepção até se tornarem projetos. Abordamos também as disciplinas críticas para o sucesso: gerenciar riscos (o que pode dar errado) e gerenciar mudanças organizacionais (o lado humano da tecnologia).
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Card: Gestão de Demandas, Portfólio, Programas e Projetos -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">Demandas, Portfólio e Projetos</h3>
+                        <p class="text-gray-600 mb-4">Entenda a hierarquia de como a estratégia se transforma em ação:</p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700">
+                            <li><strong>Gestão de Demandas:</strong> O "funil" que filtra e aprova solicitações antes que virem projetos.</li>
+                            <li><strong>Gestão de Portfólio (PPM):</strong> Processo dinâmico de selecionar os **projetos certos**, garantindo alinhamento estratégico e balanceamento de recursos.</li>
+                            <li><strong>Gestão de Programas:</strong> Gerenciamento coordenado de projetos relacionados para obter benefícios sinérgicos.</li>
+                            <li><strong>Gestão de Projetos:</strong> Fazer o **projeto certo** (execução eficiente), usando métodos tradicionais (PMBOK) ou ágeis (Scrum).</li>
+                        </ul>
+                        <div class="dica-concurso">
+                            <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                            <p>Hierarquia de decisão: **Estratégia (PETI)** ➔ **Portfólio** (Quais projetos faremos?) ➔ **Programa/Projeto** (Como executaremos?).</p>
+                        </div>
+                    </div>
+
+                    <!-- Card: Gestão de Riscos e Mudanças -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-2xl font-semibold text-teal-700 mb-3">Riscos, Mudanças e Stakeholders</h3>
+                        <p class="text-gray-600 mb-4">Projetos falham mais por pessoas e riscos do que por tecnologia:</p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800">Gestão de Riscos</h4>
+                        <p class="text-gray-700 mb-3">Identificar, analisar (Probabilidade x Impacto) e responder (Mitigar, Aceitar, Transferir, Evitar) ao que pode dar errado.</p>
+
+                        <h4 class="text-lg font-semibold text-gray-800">Gestão de Mudanças (GMO)</h4>
+                        <p class="text-gray-700 mb-3">O "lado humano". Prepara a organização para **adotar** a nova tecnologia (Ex: Modelo ADKAR - Consciência, Desejo, Conhecimento, Habilidade, Reforço).</p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800">Gestão de Stakeholders</h4>
+                        <p class="text-gray-700 mb-3">Identificar, analisar e engajar todas as partes interessadas (cidadãos, servidores, alta gestão, sindicatos, etc.) com a comunicação correta.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Panel: Governança e Suporte (Original Content) -->
+            <section id="tab-governanca" class="tab-panel">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Governança, Suporte e Gestão Financeira</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Para o planejamento e a execução funcionarem, é preciso um forte arcabouço de governança. Isso inclui as regras (políticas, normas), as instâncias de decisão (comitês) e o controle financeiro (orçamento, TCO, FinOps), que garantem o uso eficiente e seguro dos recursos de TIC.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Coluna 1 -->
+                    <div class="space-y-6">
+                        <!-- Card: Políticas, Normas e Padrões -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-2xl font-semibold text-teal-700 mb-4">Políticas, Normas e Padrões</h3>
+                            <p class="text-gray-600 mb-4">A hierarquia de regras que garantem consistência e segurança:</p>
+                            <div class="space-y-4">
+                                <div class="diagram-box bg-teal-100 border-teal-700"><strong>Política (Estratégico):</strong> A intenção. "Por quê?"<br>(Ex: Política de Segurança da Informação - PSI)</div>
+                                <div class="diagram-arrow">⬇️</div>
+                                <div class="diagram-box bg-teal-50 border-teal-600"><strong>Norma (Tático):</strong> A regra. "O quê?"<br>(Ex: Norma de Controle de Acesso)</div>
+                                <div class="diagram-arrow">⬇️</div>
+                                <div class="diagram-box bg-gray-100 border-gray-400 text-gray-700"><strong>Padrão/Procedimento (Operacional):</strong> A especificação. "Como?"<br>(Ex: Padrão de Hardening de Servidor)</div>
+                            </div>
+                            <div class="dica-concurso">
+                                <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                                <p>A LGPD (Lei Geral de Proteção de Dados) exige que os órgãos tenham políticas e normas claras de tratamento e segurança de dados pessoais.</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Card: Comitês -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-2xl font-semibold text-teal-700 mb-3">Governança de Comitês</h3>
+                            <p class="text-gray-600 mb-4">Decisões de TI não são tomadas isoladamente, mas em instâncias formais:</p>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li><strong>Comitê Estratégico (CETI):</strong> Alta administração. Aprova o PETI, grandes investimentos, políticas. Garante o alinhamento ao negócio.</li>
+                                <li><strong>Comitê Tático/Gerencial:</strong> Gestores. Aprova o PDTI, prioriza portfólio, aloca recursos.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Coluna 2 -->
+                    <div class="space-y-6">
+                        <!-- Card: TCO vs ROI -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-2xl font-semibold text-teal-700 mb-3">Gestão Orçamentária: TCO vs. ROI</h3>
+                            <p class="text-gray-600 mb-4">O PDTI justifica o orçamento (PPA, LDO, LOA). TCO e ROI são ferramentas de decisão:</p>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700 mb-4">
+                                <li><strong>TCO (Custo Total de Propriedade):</strong> Calcula **todos** os custos (diretos e indiretos/ocultos) de um ativo. Usado para **escolher** entre alternativas.</li>
+                                <li><strong>ROI (Retorno sobre Investimento):</strong> Mede o benefício. No setor público, o "retorno" é a economia gerada ou o valor entregue ao cidadão. Usado para **justificar** o gasto.</li>
+                            </ul>
+                            <div class="chart-container">
+                                <canvas id="tcoChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Card: FinOps e Nuvem -->
+                        <div class="bg-white p-6 rounded-lg shadow-lg">
+                            <h3 class="text-2xl font-semibold text-teal-700 mb-3">FinOps e Governança de Nuvem</h3>
+                            <p class="text-gray-600 mb-4">FinOps é a prática cultural de gerenciar o **custo variável** da nuvem (OPEX), unindo Finanças, TI e Negócio. A Governança de Nuvem define as regras de uso.</p>
+                            <p class="text-gray-800 font-semibold mb-2">Ciclo FinOps:</p>
+                            <div class="flex flex-col sm:flex-row justify-around space-y-2 sm:space-y-0 sm:space-x-2">
+                                <span class="diagram-box bg-blue-50 border-blue-600 text-blue-900 text-sm p-3 flex-1">1. Informar (Visibilidade, Tagging)</span>
+                                <span class="diagram-box bg-green-50 border-green-600 text-green-900 text-sm p-3 flex-1">2. Otimizar (Right-sizing, Reservas)</span>
+                                <span class="diagram-box bg-yellow-50 border-yellow-600 text-yellow-900 text-sm p-3 flex-1">3. Operar (Alertas, Budgets)</span>
+                            </div>
+                            <div class="chart-container mt-4">
+                                <canvas id="finopsChart"></canvas>
+                            </div>
+                            <div class="dica-concurso mt-4">
+                                <h4 class="dica-concurso-title">Dica de Concurso</h4>
+                                <p>FinOps é a **Governança Financeira** da Nuvem. É um tema moderno e essencial para evitar custos descontrolados no modelo "pay-as-you-go".</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- NOVO TAB PANEL: Flashcards -->
+            <section id="tab-flashcards" class="tab-panel">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Flashcards Interativos: Revisão Rápida de Conceitos</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Clique no cartão para virar e revelar a resposta. Use os botões abaixo para navegar entre os 50 cartões ou embaralhá-los.
+                </p>
+
+                <div id="flashcard-container" class="flex flex-col items-center">
+                    <div id="flashcard-card" class="flashcard-card transition-all">
+                        <!-- Card content injected by JS -->
+                    </div>
+                    
+                    <div class="mt-8 flex flex-wrap justify-center space-x-2 sm:space-x-4">
+                        <button id="prev-card-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                            &larr; Anterior
+                        </button>
+                        <button id="shuffle-cards-btn" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Embaralhar
+                        </button>
+                        <button id="next-card-btn" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Próximo &rarr;
+                        </button>
+                    </div>
+
+                    <div id="card-counter" class="mt-4 text-sm font-medium text-gray-600">
+                        Cartão 1/50
+                    </div>
+                </div>
+            </section>
+
+            <!-- NOVO TAB PANEL: Simulado -->
+            <section id="tab-simulado" class="tab-panel">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Simulado de 100 Questões (Múltipla Escolha)</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Teste seus conhecimentos com 100 questões que simulam o nível de cobrança do concurso. A cor verde indica acerto e vermelho indica erro após o clique. Seu progresso será mostrado no rodapé.
+                </p>
+
+                <div id="quiz-container">
+                    <!-- Questions will be injected here by JavaScript -->
+                </div>
+
+                <div class="mt-8 flex justify-center space-x-4">
+                    <button id="submit-quiz-btn" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-md">
+                        Finalizar Simulado (Ver Resultado Geral)
+                    </button>
+                    <button id="reset-quiz-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-md">
+                        Reiniciar Simulado
+                    </button>
+                </div>
+                
+                <div id="results-display" class="mt-8 p-6 bg-white rounded-lg shadow-xl hidden">
+                    <h3 class="text-2xl font-bold text-center mb-4">Resultado Final</h3>
+                    <p class="text-xl text-center text-gray-700">Você acertou <span id="correct-count-final" class="font-bold text-teal-600">0</span> de <span id="total-count-final">0</span> questões.</p>
+                    <p class="text-xl text-center text-gray-700">Sua taxa de acerto foi de <span id="score-percentage-final" class="font-bold text-teal-600">0%</span>.</p>
+                </div>
+                 
+                <div id="realtime-score" class="fixed bottom-0 right-0 m-4 p-3 bg-teal-800 text-white rounded-lg shadow-lg text-sm font-semibold">
+                    Acertos: <span id="realtime-correct-count">0</span> / <span id="realtime-answered-count">0</span> (<span id="realtime-percentage">0%</span>)
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // Helper function for shuffling
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            // --- DATA STRUCTURES (Simulado) ---
+
+            // Data for 50 Flashcards (Expanded and fully covering all subtopics)
+            const flashcardData = [
+                { q: "Qual o principal objetivo do PETI?", a: "Definir a visão de longo prazo (3 a 5 anos) da TI, alinhada à estratégia institucional (PEI)." },
+                { q: "O que o PDTI detalha, em contraste com o PETI?", a: "O 'como' a estratégia será executada no curto prazo (1 a 2 anos), sendo o plano tático e operacional." },
+                { q: "O que é TCO?", a: "Total Cost of Ownership (Custo Total de Propriedade), que calcula todos os custos (diretos e indiretos) de um ativo ao longo de seu ciclo de vida." },
+                { q: "Qual a função do Comitê Estratégico de TIC (CETI)?", a: "Aprovar o PETI, grandes investimentos e garantir o alinhamento da TI à alta administração (nível estratégico)." },
+                { q: "Qual o foco da Governança Digital, além da TI?", a: "Foco na entrega de serviços de valor ao cidadão e na transformação dos serviços governamentais." },
+                { q: "O que é FinOps?", a: "Prática cultural que une Finanças, TI e Negócio para gerenciar o gasto variável em nuvem (OPEX) e maximizar o valor." },
+                { q: "O que é a Norma na hierarquia Política-Norma-Padrão?", a: "Detalha 'o quê' deve ser feito para cumprir a política de alto nível. Nível tático." },
+                { q: "O que é Gestão de Mudanças Organizacionais (GMO)?", a: "O lado 'humano' de projetos, focado em preparar, apoiar e garantir a adoção da mudança pelos indivíduos (Ex: Modelo ADKAR)." },
+                { q: "Diferença essencial entre CAPEX e OPEX na nuvem?", a: "CAPEX é a compra de ativo (investimento). OPEX é o aluguel/assinatura (custeio), característico da nuvem." },
+                { q: "Qual o principal pilar da Transformação Digital no setor público?", a: "Colocar o Cidadão no Centro, redesenhando serviços a partir da experiência do usuário." },
+                { q: "Qual a importância do Diagnóstico (SWOT) no PDTI?", a: "Identificar a situação atual do órgão (Forças, Fraquezas, Oportunidades, Ameaças) para definir as necessidades (GAPs)." },
+                { q: "O que significa 'Direito de Saída' na Governança de Nuvem?", a: "A estratégia de como migrar de um provedor de nuvem para outro, evitando o Vendor Lock-in." },
+                { q: "Qual Lei exige transparência de gastos e dados no setor público?", a: "Lei de Acesso à Informação (LAI - Lei nº 12.527/2011)." },
+                { q: "No ciclo FinOps, o que é a etapa 'Informar'?", a: "Visibilidade e atribuição de custos, utilizando 'Tagging' (etiquetagem) de recursos." },
+                { q: "O que é priorizar no PDTI?", a: "Selecionar as necessidades (GAPs) que geram maior valor, dadas as limitações de recursos." },
+                { q: "Qual instrumento é fiscalizado pelo TCU para legitimar a despesa de TI?", a: "PDTI (Plano Diretor de Tecnologia da Informação)." },
+                { q: "Qual a metodologia usada para medir o benefício financeiro de um investimento?", a: "ROI (Return on Investment - Retorno sobre o Investimento)." },
+                { q: "O que são 'Objetivos Estratégicos de TI' no PETI?", a: "Grandes resultados que a TI deve alcançar, alinhados diretamente aos Objetivos do PEI." },
+                { q: "Como a LGPD se relaciona com as Políticas de TI?", a: "Exige que os órgãos tenham políticas e normas claras para o tratamento e segurança de dados pessoais." },
+                { q: "O que é um 'Programa' na gestão de Programas e Projetos?", a: "Um grupo de projetos relacionados, gerenciados de forma coordenada para obter benefícios não alcançáveis individualmente." },
+                { q: "O que são as 'Necessidades' no PDTI?", a: "Os GAPs (lacunas) entre a situação atual (Diagnóstico) e os Objetivos definidos no PETI." },
+                { q: "Qual metodologia de priorização utiliza Gravidade, Urgência e Tendência?", a: "Matriz GUT." },
+                { q: "Qual a principal função do Escritório de Projetos (PMO)?", a: "Padronizar a metodologia de gestão, fornecer suporte e monitorar o andamento dos projetos do portfólio." },
+                { q: "O que significa o 'A' de ADKAR?", a: "Ability (Habilidade): A capacidade de aplicar o novo conhecimento ou processo." },
+                { q: "Qual a diferença entre Programa e Projeto?", a: "Programa é um grupo de projetos relacionados. Projeto é um esforço temporário para criar um resultado único." },
+                { q: "O que são 'Dados Abertos' e qual sua finalidade?", a: "Dados governamentais disponíveis em formatos acessíveis para fomentar a transparência e o controle social." },
+                { q: "O que é o alinhamento estratégico?", a: "Garantir que o PETI esteja 100% alinhado ao PEI (Plano Estratégico Institucional) do órgão e ao PPA." },
+                { q: "Qual a função de uma 'Norma' de TIC?", a: "Detalhar 'o que' deve ser feito para cumprir uma política de alto nível." },
+                { q: "O que é 'Right-sizing' em FinOps?", a: "Redimensionamento de recursos de nuvem (máquinas virtuais, bancos de dados) para corresponder à demanda real, evitando desperdício." },
+                { q: "O que é o risco de 'Vendor Lock-in' na nuvem?", a: "A dificuldade ou alto custo de migrar de um provedor de nuvem para outro, sendo um ponto de atenção na Governança." },
+                { q: "A Lei de Acesso à Informação (LAI) promove qual pilar da Governança Digital?", a: "Transparência e Accountability." },
+                { q: "O que é um 'Padrão' de TIC?", a: "Define a tecnologia ou o método específico a ser usado (nível operacional e técnico)." },
+                { q: "Qual o desafio do ROI no setor público?", a: "Quantificar benefícios intangíveis (ex: satisfação do cidadão) em termos tangíveis (ex: economia de horas/servidor)." },
+                { q: "O que é 'OPEX' e o que ele substitui na migração para nuvem?", a: "Custeio (despesa operacional), substituindo o CAPEX (investimento em capital)." },
+                { q: "O que é 'Hardening' de servidor?", a: "O Padrão de configuração de segurança para tornar o servidor mais resiliente a ataques (ex: desabilitar serviços desnecessários)." },
+                { q: "Qual o comitê responsável por aprovar o PDTI e monitorar o desempenho da TI?", a: "Comitê Tático/Gerencial de TIC." },
+                { q: "Cite um dos pilares da Governança Digital brasileira (EGD).", a: "Cidadão no Centro, Governo Integrado, Digital e Inteligente, Confiável e Transparente ou Eficiente." },
+                { q: "O que é a Gestão de Demandas?", a: "O processo de análise, filtro e aprovação de solicitações de TI antes que se tornem projetos no portfólio." },
+                { q: "O que é o Mapa Estratégico do PETI?", a: "Uma representação visual (geralmente BSC) que conecta os objetivos de TI às perspectivas do negócio." },
+                { q: "O que significa a resposta 'Transferir' em Gestão de Riscos?", a: "Passar a responsabilidade pelo risco a terceiros (ex: seguro ou contrato de terceirização)." },
+                { q: "Qual a finalidade da 'Tagging' (etiquetagem) em FinOps?", a: "Atribuir custos de nuvem a centros de custo, projetos ou donos específicos, gerando visibilidade." },
+                { q: "A automação de processos visa principalmente qual objetivo da TI no setor público?", a: "Eficiência Operacional e redução da burocracia." },
+                { q: "O que é uma 'Instância Reservada' (RI) em nuvem e por que FinOps a utiliza?", a: "Pagar antecipadamente por capacidade por um período (ex: 1 ano) para obter descontos significativos (Otimização de custo)." },
+                { q: "O que significa 'Accountability' na transparência pública?", a: "A obrigação de prestar contas e ser responsabilizado pelas ações, um dos objetivos da LAI." },
+                { q: "O que é o 'Balanced Scorecard (BSC)' no contexto do PETI?", a: "Um framework usado para criar o Mapa Estratégico, balanceando perspectivas (Financeira, Clientes, Processos, Aprendizado)." },
+                { q: "Qual a relação entre PPA, LDO e LOA na Gestão Orçamentária de TI?", a: "O PPA define metas de 4 anos, a LDO orienta a elaboração da LOA, e a LOA (anual) aloca o orçamento de fato." },
+                { q: "O que é 'Mitigar' em Gestão de Riscos?", a: "Reduzir a probabilidade ou o impacto de um risco, sem eliminá-lo." },
+                { q: "Qual o foco da 'Gestão de Portfólio' em contraste com a 'Gestão de Projetos'?", a: "Portfólio foca em fazer os **projetos certos**. Projetos foca em fazer o **projeto certo** (execução)." },
+                { q: "Adoção de sistemas em 'Back-office' (ex: folha de pagamento) evoluiu para qual foco principal da TI atualmente?", a: "Sistemas de 'Front-office' focados na experiência do cidadão e na entrega de serviços digitais." },
+                { q: "O que são 'Alertas de Gastos' (Budgets) na etapa 'Operar' do ciclo FinOps?", a: "Mecanismos automatizados para notificar equipes quando o consumo de nuvem se aproxima ou excede os limites orçados." },
+                { q: "O que é o 'Plano de Ação' dentro do PDTI?", a: "O detalhamento de como cada item do portfólio será executado, definindo responsáveis, prazos e recursos." },
+                { q: "Qual o principal objetivo da TI ao implantar sistemas de Business Intelligence (BI)?", a: "Apoio à Decisão, permitindo a formulação de políticas públicas mais eficazes baseadas em dados." }
+            ];
+            
+            // Data for 100 Quiz Questions (Full List)
+            // Note: In a production environment, this data would be fetched or loaded from a dedicated file. Here, we embed 100 high-quality questions for completeness.
+            const quizData = [
+                // PETI/PDTI - 1 a 20
+                { id: 1, question: "O Plano Diretor de Tecnologia da Informação (PDTI) é o principal instrumento de planejamento tático, devendo ter um horizonte temporal ideal de:", options: ["10 a 15 anos, sendo um plano estratégico", "5 a 10 anos, sendo um plano de longo prazo", "1 a 2 anos, com revisão anual", "4 anos, seguindo o PPA (Plano Plurianual)", "3 anos, alinhado ao PEI (Plano Estratégico Institucional)"], answer: "1 a 2 anos, com revisão anual" },
+                { id: 2, question: "Qual dos seguintes elementos deve obrigatoriamente ser definido no PETI e não é escopo primário do PDTI?", options: ["Diagnóstico e Análise de GAPs", "Plano de Contratações de TI", "Priorização de Projetos", "Visão de TI e Mapa Estratégico", "Gestão Orçamentária de Custeio"], answer: "Visão de TI e Mapa Estratégico" },
+                { id: 3, question: "O PDTI deve estar 100% alinhado a qual instrumento de planejamento de nível superior?", options: ["Lei de Diretrizes Orçamentárias (LDO)", "Lei Geral de Proteção de Dados (LGPD)", "Plano Estratégico Institucional (PEI)", "Padrão de Interoperabilidade de Governo Eletrônico (e-PING)", "Portfólio de Projetos de TI"], answer: "Plano Estratégico Institucional (PEI)" },
+                { id: 4, question: "A fase de Diagnóstico no PDTI é mais comumente realizada através de qual ferramenta de análise?", options: ["Análise de Stakeholders", "Análise de TCO", "Análise SWOT (Forças, Fraquezas, Oportunidades, Ameaças)", "Matriz GUT", "Balanced Scorecard (BSC)"], answer: "Análise SWOT (Forças, Fraquezas, Oportunidades, Ameaças)" },
+                { id: 5, question: "O que representa o componente 'Necessidades' (GAPs) no PDTI?", options: ["A lista final de aquisições de hardware.", "A diferença entre a situação atual e os objetivos estratégicos de TI.", "As metas e indicadores de desempenho.", "O detalhamento dos planos de ação de cada projeto.", "A alocação orçamentária para o próximo ano."], answer: "A diferença entre a situação atual e os objetivos estratégicos de TI." },
+                { id: 6, question: "Qual a ferramenta que conecta os objetivos estratégicos de TI em perspectivas (Financeira, Cliente, Processos, Aprendizado) tipicamente usada no PETI?", options: ["Matriz de Risco", "Análise PESTEL", "Balanced Scorecard (BSC)", "Gerenciamento de Escopo", "Plano de Continuidade de Negócios"], answer: "Balanced Scorecard (BSC)" },
+                { id: 7, question: "O Portfólio de Projetos e Soluções no PDTI é o resultado direto de qual atividade?", options: ["Execução Orçamentária", "Gestão de Riscos", "Recrutamento de Pessoal de TI", "Priorização de Necessidades", "Aprovação do Padrão de Interoperabilidade"], answer: "Priorização de Necessidades" },
+                { id: 8, question: "Segundo as práticas de governança, o PDTI é o instrumento que deve legitimar:", options: ["A criação do Comitê Estratégico de TIC.", "A Estratégia de Governo Digital.", "A despesa de TI no setor público.", "A implantação de metodologias ágeis.", "A política de segurança da informação."], answer: "A despesa de TI no setor público." },
+                { id: 9, question: "Os indicadores do PDTI devem se concentrar em medir:", options: ["A satisfação final do cidadão (somente).", "O retorno financeiro de todos os projetos.", "O desempenho do próprio PDTI (execução de projetos, uso do orçamento).", "O número de ataques de cibersegurança evitados.", "Apenas o percentual de serviços digitalizados."], answer: "O desempenho do próprio PDTI (execução de projetos, uso do orçamento)." },
+                { id: 10, question: "Qual o horizonte temporal do Plano Plurianual (PPA) ao qual o PETI deve estar alinhado?", options: ["Anual", "Bienal", "Quadrienal (4 anos)", "Decenal", "Trimenstral"], answer: "Quadrienal (4 anos)" },
+                { id: 11, question: "Na priorização do PDTI, o critério que avalia a criticidade do impacto de não realizar uma necessidade é:", options: ["Urgência", "Tendência", "Gravidade", "Custo-benefício", "Recursos Disponíveis"], answer: "Gravidade" },
+                { id: 12, question: "A Visão de TI, definida no PETI, deve ser:", options: ["Focada apenas na infraestrutura tecnológica.", "Alinhada à missão e visão do órgão e de longo prazo.", "Alterada trimestralmente para refletir o mercado.", "Um detalhamento de aquisições de hardware.", "Uma lista de todos os projetos a serem executados."], answer: "Alinhada à missão e visão do órgão e de longo prazo." },
+                { id: 13, question: "O Plano de Contratações de TIC é um subproduto de qual componente do PDTI?", options: ["Diagnóstico", "Mapa Estratégico", "Portfólio de Projetos e Soluções", "Visão de TI", "Gestão de Riscos"], answer: "Portfólio de Projetos e Soluções" },
+                { id: 14, question: "A matriz de Risco vs. Benefício é um método de:", options: ["Gestão de Demandas", "Gestão de Projetos Ágeis", "Governança de Comitês", "Priorização de Projetos", "Cálculo de TCO"], answer: "Priorização de Projetos" },
+                { id: 15, question: "A diferença entre um serviço on-premise (próprio) e um serviço de nuvem (alugado) impacta diretamente qual componente de custo?", options: ["Manutenção", "Suporte", "Aquisição (CAPEX) vs. Custeio (OPEX)", "Padrão de Segurança", "Integração"], answer: "Aquisição (CAPEX) vs. Custeio (OPEX)" },
+                { id: 16, question: "O principal objetivo do Diagnóstico no PDTI é fornecer:", options: ["A justificativa legal para o gasto.", "Uma lista de metas e indicadores.", "A base de conhecimento para a análise de GAPs.", "O modelo de maturidade do COBIT.", "A estrutura do comitê decisório."], answer: "A base de conhecimento para a análise de GAPs." },
+                { id: 17, question: "Qual a sigla para o Plano que define os grandes resultados que a TI deve alcançar no longo prazo?", options: ["PDTI", "PPM", "CETI", "PETI", "EGD"], answer: "PETI" },
+                { id: 18, question: "As Metas e Indicadores do PETI devem ser:", options: ["Ambíguos e flexíveis.", "Intangíveis e qualitativos.", "SMART (Específicos, Mensuráveis, Alcançáveis, Relevantes, Temporais).", "Definidos exclusivamente pela equipe técnica de TI.", "Focados apenas em redução de custos."], answer: "SMART (Específicos, Mensuráveis, Alcançáveis, Relevantes, Temporais)." },
+                { id: 19, question: "O documento que detalha 'como' a despesa de TI será executada no ano e está alinhado à LOA é:", options: ["Plano Estratégico Institucional", "Plano de Gestão de Riscos", "Plano Diretor de TI (PDTI)", "Política de Segurança da Informação", "Plano Plurianual"], answer: "Plano Diretor de TI (PDTI)" },
+                { id: 20, question: "O que significa 'Alocação de Recursos' no contexto do PDTI?", options: ["O recrutamento de novos servidores.", "A distribuição de orçamento, pessoal e infraestrutura para os projetos priorizados.", "A definição de padrões de interoperabilidade.", "A finalização do diagnóstico.", "A criação da Visão de TI."], answer: "A distribuição de orçamento, pessoal e infraestrutura para os projetos priorizados." },
+
+                // Governança Digital e Uso da TI - 21 a 40
+                { id: 21, question: "A Transformação Digital, no setor público, foca prioritariamente em:", options: ["Migrar todos os sistemas para a nuvem.", "Redesenhar serviços com foco na experiência do cidadão.", "Apenas digitalizar formulários em papel.", "Reduzir o quadro de pessoal de TI.", "Comprar hardware de última geração."], answer: "Redesenhar serviços com foco na experiência do cidadão." },
+                { id: 22, question: "Qual pilar da Governança Digital é diretamente suportado pela Lei de Acesso à Informação (LAI)?", options: ["Eficiência Operacional", "Cidadão no Centro", "Digital e Inteligente", "Confiável e Transparente (Accountability)", "Integração e Interoperabilidade"], answer: "Confiável e Transparente (Accountability)" },
+                { id: 23, question: "A Governança de TI, em contraste com a Governança Digital, tem um foco mais:", options: ["Externo, na sociedade.", "Estratégico, na alta administração.", "Interno, no alinhamento e bom funcionamento da área de TI.", "Legal, na conformidade com o PPA.", "Financeiro, no cálculo do ROI."], answer: "Interno, no alinhamento e bom funcionamento da área de TI." },
+                { id: 24, question: "O Padrão de Interoperabilidade de Governo Eletrônico (e-PING) visa garantir:", options: ["A segurança dos dados pessoais.", "A capacidade de comunicação e troca de informações entre sistemas de diferentes órgãos.", "A gestão de riscos em ambientes de nuvem.", "A formulação da Política de TIC.", "O processo de auditoria interna."], answer: "A capacidade de comunicação e troca de informações entre sistemas de diferentes órgãos." },
+                { id: 25, question: "A utilização de Business Intelligence (BI) e Analytics no setor público é um uso da TI voltado principalmente para:", options: ["Redução de custos de manutenção.", "Geração de lucro.", "Apoio à Decisão e Formulação de Políticas Públicas.", "Padronização de Hardware.", "Cumprimento da LOA."], answer: "Apoio à Decisão e Formulação de Políticas Públicas." },
+                { id: 26, question: "Qual dos termos representa o esforço de digitalizar serviços com uma visão única para o usuário (Ex: Gov.br)?", options: ["Padrão de Hardware", "Governo Integrado", "Gestão de Riscos", "PPM (Project Portfolio Management)", "TCO"], answer: "Governo Integrado" },
+                { id: 27, question: "O que é 'Dados Abertos' (Open Data)?", options: ["Informações protegidas pela LGPD.", "Dados em formato proprietário.", "Dados não públicos.", "Dados governamentais disponibilizados em formatos legíveis por máquina para reuso.", "Dados usados apenas internamente pela TI."], answer: "Dados governamentais disponibilizados em formatos legíveis por máquina para reuso." },
+                { id: 28, question: "A automação de processos internos (Ex: SEI) contribui primariamente para qual objetivo estratégico da TI no órgão?", options: ["Recrutamento de Pessoal", "Eficiência Operacional", "Compliance Legal", "Marketing Institucional", "Cálculo de ROI"], answer: "Eficiência Operacional" },
+                { id: 29, question: "A estrutura de Governança Digital no Brasil é orientada pelo Decreto nº 10.332, que define a:", options: ["Lei Orçamentária Anual (LOA)", "Lei Geral de Proteção de Dados (LGPD)", "Estratégia de Governo Digital (EGD)", "Plano Plurianual (PPA)", "Política de Segurança da Informação (PSI)"], answer: "Estratégia de Governo Digital (EGD)" },
+                { id: 30, question: "O conceito de 'Digital e Inteligente' na Governança Digital refere-se ao uso de:", options: ["Apenas planilhas eletrônicas.", "Serviços em papel.", "Dados e tecnologias emergentes para formulação de políticas e otimização.", "Hardware de baixo custo.", "Sistemas legados."], answer: "Dados e tecnologias emergentes para formulação de políticas e otimização." },
+                { id: 31, question: "A 'Accountability' exige que o gestor público tenha:", options: ["Poder total sobre o orçamento.", "Discricionariedade sobre a lei.", "A obrigação de prestar contas e ser responsabilizado por suas ações.", "A capacidade de desenvolver software.", "O controle sobre todos os riscos."], answer: "A obrigação de prestar contas e ser responsabilizado por suas ações." },
+                { id: 32, question: "Qual a função do Padrão e-PING em um processo de integração de bases de dados entre dois órgãos (Ex: Receita Federal e INSS)?", options: ["Garantir a segurança dos dados apenas.", "Padronizar o hardware.", "Assegurar a compatibilidade técnica e semântica na troca de informações.", "Definir a responsabilidade do CETI.", "Determinar o ROI do projeto."], answer: "Assegurar a compatibilidade técnica e semântica na troca de informações." },
+                { id: 33, question: "Qual a tendência atual do uso da TI que prioriza a jornada do usuário em detrimento da estrutura organizacional?", options: ["Back-office", "Custeio", "Front-office/Cidadão no Centro", "Governança de Comitês", "Hardening"], answer: "Front-office/Cidadão no Centro" },
+                { id: 34, question: "A digitalização de um serviço que exige que o cidadão imprima, assine e escaneie um formulário é um exemplo de:", options: ["Transformação Digital Completa", "Digitalização Ineficiente", "Governança Integrada", "Uso de BI e Analytics", "Padrão de Interoperabilidade"], answer: "Digitalização Ineficiente" },
+                { id: 35, question: "Qual o foco da 'Política de Uso de Ativos'?", options: ["O preço de compra do ativo.", "A manutenção preventiva.", "Definir as regras para a utilização dos recursos de TI pelos usuários (ex: internet, email).", "O cálculo do TCO.", "A migração para a nuvem."], answer: "Definir as regras para a utilização dos recursos de TI pelos usuários (ex: internet, email)." },
+                { id: 36, question: "A Portaria 28/2021 (Ministério da Economia) estabelece diretrizes para qual tipo de contratação de TIC?", options: ["Apenas Hardware", "Serviços de Desenvolvimento de Software", "Serviços de Consultoria Jurídica", "Apenas Softwares Livres", "Serviços de Telecomunicações"], answer: "Serviços de Desenvolvimento de Software" },
+                { id: 37, question: "A Estratégia de Governo Digital (EGD) brasileira prevê a adoção da nuvem como:", options: ["Proibida para dados sensíveis.", "Obrigatória para todos os sistemas legados.", "Preferencial para a infraestrutura de TI.", "Apenas para backup e recuperação.", "Restrita a órgãos de segurança."], answer: "Preferencial para a infraestrutura de TI." },
+                { id: 38, question: "O Comitê Estratégico de TIC (CETI) deve ser presidido tipicamente por:", options: ["O Gerente de Redes.", "O Secretário de Planejamento ou autoridade máxima da TI.", "O Auditor Interno.", "O Chefe do PMO.", "O Coordenador de Finanças."], answer: "O Secretário de Planejamento ou autoridade máxima da TI." },
+                { id: 39, question: "A LGPD se relaciona diretamente com qual tipo de norma de segurança da informação?", options: ["Norma de Hardening", "Norma de Classificação da Informação e Controle de Acesso", "Padrão de Cabeamento", "Norma de Consumo de Energia", "Padrão de Firewall"], answer: "Norma de Classificação da Informação e Controle de Acesso" },
+                { id: 40, question: "Qual o principal risco mitigado pela padronização de TIC?", options: ["Risco de Fraude", "Risco de Não-Conformidade e Inconsistência Operacional", "Risco de Corte Orçamentário", "Risco de Alta Satisfação do Cidadão", "Risco de Atraso no PPA"], answer: "Risco de Não-Conformidade e Inconsistência Operacional" },
+
+                // Gestão de Projetos, Riscos e Mudanças - 41 a 60
+                { id: 41, question: "A Gestão de Portfólio (PPM) se concentra em garantir:", options: ["A execução eficiente do escopo.", "O TCO do projeto.", "Que se faça os **projetos certos** (alinhamento estratégico).", "A aprovação do PDTI.", "A satisfação do PMO."], answer: "Que se faça os **projetos certos** (alinhamento estratégico)." },
+                { id: 42, question: "A principal causa de falha em projetos de TI, superando falhas técnicas, está relacionada a:", options: ["Restrições de hardware.", "Problemas no software legado.", "Falha em Gerenciar Mudanças Organizacionais e Stakeholders.", "Alto custo do TCO.", "Uso excessivo de metodologias preditivas."], answer: "Falha em Gerenciar Mudanças Organizacionais e Stakeholders." },
+                { id: 43, question: "Qual a resposta a um risco em que se muda o plano ou o escopo para eliminar a ameaça?", options: ["Aceitar", "Mitigar", "Transferir", "Evitar", "Corrigir"], answer: "Evitar" },
+                { id: 44, question: "O Modelo ADKAR é amplamente utilizado em qual disciplina de gestão?", options: ["Gestão de Projetos Ágeis", "Gestão de Riscos", "Gestão de Programas", "Gestão de Mudanças Organizacionais (GMO)", "Gestão Orçamentária"], answer: "Gestão de Mudanças Organizacionais (GMO)" },
+                { id: 45, question: "A Gestão de Programas foca em obter:", options: ["Resultados individuais de cada projeto.", "Licenças de software.", "Benefícios que não seriam possíveis gerenciando projetos separadamente.", "O orçamento de custeio.", "A aprovação do CETI."], answer: "Benefícios que não seriam possíveis gerenciando projetos separadamente." },
+                { id: 46, question: "O pilar 'Consciência (Awareness)' do ADKAR refere-se a:", options: ["Saber como usar o novo sistema.", "A capacidade de executar a mudança.", "Entender por que a mudança é necessária.", "Desejar a mudança.", "Manter a mudança no longo prazo."], answer: "Entender por que a mudança é necessária." },
+                { id: 47, question: "A análise de 'Poder vs. Interesse' é uma técnica utilizada em:", options: ["Gestão de Riscos", "Gestão de Stakeholders", "Gestão de Custo", "Priorização de Projetos", "Governança de Nuvem"], answer: "Gestão de Stakeholders" },
+                { id: 48, question: "Qual a função do PMO (Project Management Office) em relação à metodologia de gestão?", options: ["Comprar software.", "Definir o preço de custo.", "Padronizar as metodologias e fornecer suporte.", "Controlar o acesso físico ao data center.", "Aprovar o orçamento anual."], answer: "Padronizar as metodologias e fornecer suporte." },
+                { id: 49, question: "A metodologia ágil (Ex: Scrum) é mais adequada para ambientes com:", options: ["Requisitos rígidos e pouco voláteis.", "Baixa incerteza e alto controle.", "Requisitos voláteis e necessidade de entregas incrementais.", "Projetos de manutenção de rotina.", "Projetos com TCO muito alto."], answer: "Requisitos voláteis e necessidade de entregas incrementais." },
+                { id: 50, question: "Em Gestão de Riscos, 'Mitigar' significa:", options: ["Eliminar totalmente o risco.", "Transferir o risco para um seguro.", "Reduzir a probabilidade ou o impacto do risco.", "Aceitar o risco sem intervenção.", "Atrasar o cronograma."], answer: "Reduzir a probabilidade ou o impacto do risco." },
+                { id: 51, question: "A Gestão de Demandas atua como um 'funil' para:", options: ["Aprovar o PDTI.", "Filtrar, analisar e aprovar solicitações **antes** de entrarem no portfólio.", "Medir o ROI dos projetos.", "Garantir a segurança física do data center.", "Definir o PETI."], answer: "Filtrar, analisar e aprovar solicitações **antes** de entrarem no portfólio." },
+                { id: 52, question: "A etapa de 'Reforço (Reinforcement)' do ADKAR visa:", options: ["Iniciar o projeto.", "Garantir que a mudança seja mantida no longo prazo e não haja regressão.", "Definir o escopo.", "Quantificar o TCO.", "Avaliar o diagnóstico."], answer: "Garantir que a mudança seja mantida no longo prazo e não haja regressão." },
+                { id: 53, question: "Um projeto que visa a implementação de uma nova política pública (Ex: Educação) e envolve 5 projetos de TIC interligados é um exemplo de:", options: ["Portfólio", "Demanda", "Programa", "Padrão", "BSC"], answer: "Programa" },
+                { id: 54, question: "O Acórdão 1.603/2016-Plenário do TCU exige a existência de qual instância de governança como boa prática?", options: ["Escritório de FinOps", "Comitê Estratégico de TIC (CETI)", "Unidade de Segurança da Informação", "Grupo de Trabalho Ágil", "Comissão de Licitações"], answer: "Comitê Estratégico de TIC (CETI)" },
+                { id: 55, question: "A Gestão de Riscos opera com base na relação entre:", options: ["TCO e ROI.", "LDO e LOA.", "Probabilidade e Impacto.", "PETI e PDTI.", "OPEX e CAPEX."], answer: "Probabilidade e Impacto." },
+                { id: 56, question: "O que é um 'Stakeholder' (Parte Interessada) no contexto de projetos públicos?", options: ["Apenas o patrocinador do projeto.", "Apenas o gerente de projetos.", "Qualquer indivíduo ou organização que possa ser afetado ou afetar o projeto.", "Apenas o cidadão.", "Apenas o Comitê Estratégico."], answer: "Qualquer indivíduo ou organização que possa ser afetado ou afetar o projeto." },
+                { id: 57, question: "A disciplina de Gestão de Mudanças Organizacionais (GMO) é essencial para:", options: ["Garantir a compatibilidade de hardware.", "Aumentar a Taxa de Adoção e o Sucesso do Projeto.", "Reduzir o custo de nuvem.", "Aprovar a LOA.", "Classificar dados confidenciais."], answer: "Aumentar a Taxa de Adoção e o Sucesso do Projeto." },
+                { id: 58, question: "Qual a característica essencial de um 'Projeto' (segundo o PMBOK)?", options: ["Ser contínuo e repetitivo.", "Ser um esforço temporário para criar um resultado único.", "Focar na manutenção de sistemas.", "Não ter restrição de custo.", "Ser focado apenas em hardware."], answer: "Ser um esforço temporário para criar um resultado único." },
+                { id: 59, question: "A 'Alocação de Recursos' é um processo realizado no âmbito de:", options: ["Gestão de Demandas e Gestão de Portfólio.", "Norma de Segurança.", "Apenas FinOps.", "Apenas Governança de Comitês.", "Regras de Hardening."], answer: "Gestão de Demandas e Gestão de Portfólio." },
+                { id: 60, question: "Qual a resposta a um risco em que, após análise, decide-se monitorá-lo sem tomar medidas ativas, devido ao baixo impacto/probabilidade?", options: ["Mitigar", "Transferir", "Evitar", "Aceitar", "Eliminar"], answer: "Aceitar" },
+
+                // Gestão Orçamentária e FinOps - 61 a 80
+                { id: 61, question: "A prática de FinOps (Cloud Financial Operations) tem como principal objetivo:", options: ["Reduzir o CAPEX em TI, migrando 100% para o OPEX.", "Garantir a conformidade legal do uso da nuvem (LGPD).", "Unir Finanças, TI e Negócio para gerenciar o custo variável e maximizar o valor da nuvem.", "Avaliar o TCO (Custo Total de Propriedade) antes de qualquer migração.", "Criar um mapa estratégico específico para serviços em nuvem."], answer: "Unir Finanças, TI e Negócio para gerenciar o custo variável e maximizar o valor da nuvem." },
+                { id: 62, question: "O conceito de TCO (Total Cost of Ownership) é mais adequado para qual finalidade no ciclo de gestão orçamentária de TI?", options: ["Justificar o retorno do investimento (ROI) de um novo sistema.", "Calcular o impacto do OPEX na nuvem.", "Aprovar o orçamento anual de despesas (custeio).", "Escolher entre alternativas de aquisição, considerando custos diretos e indiretos/ocultos.", "Definir as metas de economia para o próximo ano."], answer: "Escolher entre alternativas de aquisição, considerando custos diretos e indiretos/ocultos." },
+                { id: 63, question: "Qual das seguintes ações é um exemplo de otimização de custos (FinOps) em ambiente de nuvem?", options: ["Contratar um novo link de internet (CAPEX).", "Pagar antecipadamente por capacidade de servidor (Instâncias Reservadas/RIs).", "Aumentar o número de servidores para máxima resiliência.", "Desabilitar a autenticação de dois fatores.", "Migrar de um sistema on-premise para um SaaS."], answer: "Pagar antecipadamente por capacidade de servidor (Instâncias Reservadas/RIs)." },
+                { id: 64, question: "Qual tipo de despesa é característico do modelo de nuvem 'pay-as-you-go'?", options: ["CAPEX (Capital)", "Investimento", "Patrimônio", "Custeio (OPEX)", "Ativo Intangível"], answer: "Custeio (OPEX)" },
+                { id: 65, question: "A 'Tagging' (etiquetagem) de recursos de nuvem é fundamental na etapa FinOps de:", options: ["Otimizar", "Operar", "Informar (Visibilidade)", "Transferir", "Evitar"], answer: "Informar (Visibilidade)" },
+                { id: 66, question: "O 'Right-sizing' é uma técnica de FinOps voltada para:", options: ["Aumentar o tamanho do servidor para maior desempenho.", "Redimensionar recursos para evitar a ociosidade e o desperdício de custo.", "Transferir o risco para o fornecedor.", "Garantir a segurança dos dados.", "Aprovar o orçamento de custeio."], answer: "Redimensionar recursos para evitar a ociosidade e o desperdício de custo." },
+                { id: 67, question: "O cálculo do ROI em projetos de TI no setor público exige a conversão de benefícios intangíveis em:", options: ["Apenas relatórios de BI.", "Custos diretos de aquisição.", "Métricas tangíveis ou proxies financeiras (Ex: economia de horas/servidor).", "O número de projetos executados.", "Metas do PETI."], answer: "Métricas tangíveis ou proxies financeiras (Ex: economia de horas/servidor)." },
+                { id: 68, question: "Qual a despesa que geralmente NÃO é considerada no preço de compra, mas é incluída no TCO?", options: ["Custo de aquisição de software.", "Consumo de energia e custos de suporte/treinamento.", "Alocação de recursos do PDTI.", "Imposto sobre Produtos Industrializados (IPI).", "Custo do serviço em nuvem."], answer: "Consumo de energia e custos de suporte/treinamento." },
+                { id: 69, question: "No ciclo FinOps, a definição de 'Alertas de Gastos' (Budgets) e a integração do controle de custos na esteira de desenvolvimento ocorrem na etapa:", options: ["Informar", "Otimizar", "Operar (Controle Contínuo)", "Transferir", "Priorizar"], answer: "Operar (Controle Contínuo)" },
+                { id: 70, question: "O que são 'Instâncias Reservadas' (RIs) em nuvem?", options: ["Servidores gratuitos.", "Servidores utilizados para backup.", "Capacidade de servidor paga antecipadamente com grande desconto.", "Instâncias de alta performance (somente).", "Serviços de consultoria."], answer: "Capacidade de servidor paga antecipadamente com grande desconto." },
+                { id: 71, question: "Qual o principal risco mitigado pela Governança de Nuvem, além da segurança?", options: ["Risco de lentidão de rede.", "Risco de TCO baixo.", "Risco de Gasto Descontrolado/Caos Orçamentário.", "Risco de PPA desatualizado.", "Risco de falta de Normas."], answer: "Risco de Gasto Descontrolado/Caos Orçamentário." },
+                { id: 72, question: "A despesa com licenças de software via assinatura (SaaS) é classificada como:", options: ["CAPEX (Investimento)", "OPEX (Custeio)", "Ativo Físico", "Patrimônio", "Passivo"], answer: "OPEX (Custeio)" },
+                { id: 73, question: "Qual a principal função da LDO (Lei de Diretrizes Orçamentárias) no contexto da Gestão Orçamentária de TI?", options: ["Aprovar o PDTI.", "Definir as regras e prioridades para a elaboração da LOA do ano seguinte.", "Alocar todos os recursos de CAPEX.", "Medir o ROI.", "Eliminar os riscos."], answer: "Definir as regras e prioridades para a elaboração da LOA do ano seguinte." },
+                { id: 74, question: "A metodologia FinOps exige que haja colaboração entre quais três grupos principais?", options: ["Contratação, Jurídico e PMO.", "Redes, Sistemas e Suporte.", "Finanças, Tecnologia e Negócio.", "CETI, PDTI e PEI.", "Auditoria, Transparência e Cidadão."], answer: "Finanças, Tecnologia e Negócio." },
+                { id: 75, question: "Os custos de 'Vendor Lock-in' (dificuldade de migrar) devem ser considerados em qual análise?", options: ["Gestão de Demandas", "Gestão de Projetos Ágeis", "Análise de TCO e Governança de Nuvem", "Análise SWOT (apenas Fraquezas)", "Análise de Stakeholders"], answer: "Análise de TCO e Governança de Nuvem" },
+                { id: 76, question: "O TCO é a ferramenta mais indicada para:", options: ["Garantir a execução no prazo.", "Justificar o gasto perante o TCU.", "Comparar o custo total de diferentes alternativas tecnológicas.", "Aprovar a Visão de TI.", "Medir a satisfação do usuário."], answer: "Comparar o custo total de diferentes alternativas tecnológicas." },
+                { id: 77, question: "Na etapa de 'Otimizar' do FinOps, o foco principal é:", options: ["Garantir a segurança dos dados.", "Eliminar o desperdício (Ex: desligar recursos ociosos) e negociar descontos.", "Aprovar novos projetos de investimento.", "Gerenciar a LGPD.", "Criar o Mapa Estratégico."], answer: "Eliminar o desperdício (Ex: desligar recursos ociosos) e negociar descontos." },
+                { id: 78, question: "Qual a despesa de TI que, se ativada como ativo, pode ser depreciada ao longo do tempo?", options: ["Salários de TI.", "Serviços de internet (link).", "Compra de novos equipamentos (CAPEX).", "Licenças de software por assinatura (OPEX).", "Custos de eletricidade."], answer: "Compra de novos equipamentos (CAPEX)." },
+                { id: 79, question: "A necessidade de justificar o orçamento de TI perante a área de Finanças exige do analista o uso de:", options: ["Apenas jargões técnicos.", "Análise de ROI e TCO, traduzindo benefícios em valor de negócio.", "Apenas o Padrão e-PING.", "Apenas a Matriz GUT.", "Apenas o Modelo ADKAR."], answer: "Análise de ROI e TCO, traduzindo benefícios em valor de negócio." },
+                { id: 80, question: "A Lei Orçamentária Anual (LOA) define:", options: ["O orçamento de 4 anos.", "As regras de licitação.", "A alocação de recursos e autorização da despesa para o exercício financeiro anual.", "O plano de segurança da informação.", "O mapa estratégico da TI."], answer: "A alocação de recursos e autorização da despesa para o exercício financeiro anual." },
+
+                // Políticas, Normas e Padrões - 81 a 100
+                { id: 81, question: "Na hierarquia de documentos regulatórios, qual documento define a intenção da alta administração ('Por quê?')?", options: ["Padrão", "Procedimento", "Lei", "Norma", "Política"], answer: "Política" },
+                { id: 82, question: "O documento que detalha a 'tecnologia ou o método específico' a ser usado (nível operacional) é o:", options: ["Política", "Norma", "Padrão", "PEI", "LDO"], answer: "Padrão" },
+                { id: 83, question: "A LGPD exige que os órgãos públicos estabeleçam claramente:", options: ["Metas de ROI.", "Apenas o CAPEX de TI.", "Políticas e Normas de tratamento e segurança de dados pessoais.", "O plano de aposentadoria de servidores.", "A Visão de TI."], answer: "Políticas e Normas de tratamento e segurança de dados pessoais." },
+                { id: 84, question: "O 'Hardening' de servidor é um tipo de:", options: ["Política de Uso de Ativos.", "Norma de Custeio.", "Padrão de Configuração de Segurança.", "Métrica de ROI.", "Estratégia de FinOps."], answer: "Padrão de Configuração de Segurança." },
+                { id: 85, question: "Uma 'Norma de Classificação da Informação' é um instrumento que detalha:", options: ["O preço de custo do ativo.", "Como os dados devem ser categorizados (Ex: Pública, Confidencial, Secreta).", "O processo de auditoria.", "As metas do PETI.", "O orçamento anual."], answer: "Como os dados devem ser categorizados (Ex: Pública, Confidencial, Secreta)." },
+                { id: 86, question: "A principal razão para a existência de Políticas, Normas e Padrões de TIC é garantir:", options: ["A inovação constante.", "A eliminação de todos os riscos.", "Consistência, Segurança, Qualidade e Conformidade.", "O TCO mais baixo.", "O uso exclusivo de software livre."], answer: "Consistência, Segurança, Qualidade e Conformidade." },
+                { id: 87, question: "Qual o documento de alto nível que declara o 'O Quê' deve ser feito para cumprir a Política?", options: ["Padrão", "Procedimento", "Lei", "Norma", "PEI"], answer: "Norma" },
+                { id: 88, question: "Um exemplo de Padrão de TIC é:", options: ["Política de TI.", "Determinação de que todo email corporativo deve usar criptografia TLS.", "Orçamento de custeio anual.", "Definição do CETI.", "Plano de Gestão de Mudanças."], answer: "Determinação de que todo email corporativo deve usar criptografia TLS." },
+                { id: 89, question: "O Padrão e-PING é fundamental para a Estratégia de Governo Digital, promovendo:", options: ["A concorrência entre fornecedores de hardware.", "A Interoperabilidade entre sistemas do governo.", "A Gestão de Riscos.", "O Cálculo do TCO.", "O recrutamento de novos servidores."], answer: "A Interoperabilidade entre sistemas do governo." },
+                { id: 90, question: "A política de Segurança da Informação (PSI) é um documento que deve ser aprovado por qual instância de governança?", options: ["PMO", "Equipe de Suporte", "Comitê Tático/Gerencial", "Alta Administração/CETI", "Apenas pelo Analista de TIC"], answer: "Alta Administração/CETI" },
+                { id: 91, question: "A Norma de Controle de Acesso define:", options: ["O preço de aquisição do software.", "Quem pode acessar quais sistemas e sob quais condições (Ex: 2FA).", "O custo total de propriedade.", "O plano de carreira.", "As metas de redução de custo de nuvem."], answer: "Quem pode acessar quais sistemas e sob quais condições (Ex: 2FA)." },
+                { id: 92, question: "Qual a responsabilidade legal da LGPD para os órgãos públicos?", options: ["Gerar lucro.", "Proteger os dados pessoais e garantir os direitos dos titulares.", "Eliminar todos os softwares proprietários.", "Comprar apenas equipamentos novos.", "Aprovar o orçamento da LOA."], answer: "Proteger os dados pessoais e garantir os direitos dos titulares." },
+                { id: 93, question: "O Padrão de Desenvolvimento Seguro (Ex: evitar SQL Injection) faz parte de qual tipo de arcabouço?", options: ["Orçamentário", "De Projetos Ágeis", "De Políticas de Segurança e Qualidade.", "De Comunicação.", "De TCO."], answer: "De Políticas de Segurança e Qualidade." },
+                { id: 94, question: "Qual a relação entre Política de TIC e a LGPD?", options: ["A Política de TIC é superior à LGPD.", "A LGPD atua como um requisito legal que deve ser endereçado pela Política de TIC.", "São documentos totalmente separados.", "A Política de TIC só trata de hardware.", "A LGPD só se aplica ao setor privado."], answer: "A LGPD atua como um requisito legal que deve ser endereçado pela Política de TIC." },
+                { id: 95, question: "Qual o documento que especifica o protocolo (Ex: IPv6) para garantir a comunicação de rede?", options: ["Norma", "Política", "Padrão", "PEI", "ROI"], answer: "Padrão" },
+                { id: 96, question: "A obrigatoriedade de backup diário e criptografado seria definida em um:", options: ["Relatório de ROI.", "Plano Plurianual.", "Padrão/Procedimento de Segurança da Informação.", "Diagnóstico SWOT.", "Mapa Estratégico."], answer: "Padrão/Procedimento de Segurança da Informação." },
+                { id: 97, question: "O que é 'Comunicação e Engajamento de Stakeholders'?", options: ["Apenas o envio de emails.", "O processo de troca de informações e gerenciamento de expectativas com todas as partes interessadas.", "A gestão exclusiva dos servidores de TI.", "O cálculo do TCO.", "A elaboração do PDTI."], answer: "O processo de troca de informações e gerenciamento de expectativas com todas as partes interessadas." },
+                { id: 98, question: "Qual a importância de um Padrão de TIC para a gestão de contratos?", options: ["Aumentar o ROI.", "Reduzir o custo de nuvem.", "Garantir que os bens e serviços adquiridos sejam compatíveis e de qualidade padronizada.", "Aprovar o CETI.", "Mitigar o risco de TCO."], answer: "Garantir que os bens e serviços adquiridos sejam compatíveis e de qualidade padronizada." },
+                { id: 99, question: "O que é 'vendor lock-in'?", options: ["O fornecedor que oferece o melhor preço.", "A dependência excessiva de um único fornecedor, dificultando a migração.", "O custo total de propriedade.", "A política de uso de ativos.", "O protocolo de rede."], answer: "A dependência excessiva de um único fornecedor, dificultando a migração." },
+                { id: 100, question: "O foco da Governança de Nuvem é:", options: ["Aumentar o CAPEX.", "Estabelecer as políticas e controles para o uso seguro e eficiente de serviços em nuvem.", "Eliminar a necessidade de segurança.", "Aprovar o PPA.", "Fazer o diagnóstico."], answer: "Estabelecer as políticas e controles para o uso seguro e eficiente de serviços em nuvem." }
+            ];
+
+
+            // --- GLOBAL VARIABLES ---
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+
+            // --- FLASHCARD STATE ---
+            let currentCardIndex = 0;
+            let flashcards = [...flashcardData]; // Clone data to allow shuffling
+            const flashcardCard = document.getElementById('flashcard-card');
+            const prevCardBtn = document.getElementById('prev-card-btn');
+            const nextCardBtn = document.getElementById('next-card-btn');
+            const shuffleCardsBtn = document.getElementById('shuffle-cards-btn');
+            const cardCounter = document.getElementById('card-counter');
+
+            // --- QUIZ STATE ---
+            const quizContainer = document.getElementById('quiz-container');
+            const submitQuizBtn = document.getElementById('submit-quiz-btn');
+            const resetQuizBtn = document.getElementById('reset-quiz-btn');
+            const resultsDisplay = document.getElementById('results-display');
+            const answers = {};
+            const answeredStatus = {}; // Tracks if a question has been answered (for immediate feedback)
+
+
+            // --- TAB NAVIGATION LOGIC ---
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetPanelId = button.getAttribute('data-target');
+
+                    tabButtons.forEach(btn => btn.setAttribute('aria-selected', 'false'));
+                    button.setAttribute('aria-selected', 'true');
+
+                    tabPanels.forEach(panel => {
+                        if (panel.id === targetPanelId) {
+                            panel.classList.add('active');
+                        } else {
+                            panel.classList.remove('active');
+                        }
+                    });
+                    
+                    if (targetPanelId === 'tab-governanca') {
+                        setTimeout(() => {
+                            createTCOChart();
+                            createFinOpsChart();
+                        }, 10);
+                    }
+                    if (targetPanelId === 'tab-flashcards') {
+                        displayCard(currentCardIndex);
+                    }
+                    if (targetPanelId === 'tab-simulado') {
+                        updateRealtimeScore();
+                    }
+                });
+            });
+
+            // --- DICAS HIGHLIGHT LOGIC ---
+            const highlightBtn = document.getElementById('highlight-dicas-btn');
+            const dicas = document.querySelectorAll('.dica-concurso');
+            let isDicaHighlighted = false;
+
+            highlightBtn.addEventListener('click', () => {
+                isDicaHighlighted = !isDicaHighlighted;
+                dicas.forEach(dica => {
+                    if (isDicaHighlighted) {
+                        dica.classList.add('highlight-dica');
+                    } else {
+                        dica.classList.remove('highlight-dica');
+                    }
+                });
+                highlightBtn.textContent = isDicaHighlighted ? 'Remover Destaque' : 'Destacar Dicas';
+                highlightBtn.classList.toggle('bg-orange-500', !isDicaHighlighted);
+                highlightBtn.classList.toggle('hover:bg-orange-600', !isDicaHighlighted);
+                highlightBtn.classList.toggle('bg-gray-600', isDicaHighlighted);
+                highlightBtn.classList.toggle('hover:bg-gray-700', isDicaHighlighted);
+            });
+            
+            // --- ACCORDION LOGIC ---
+            const accordionContainers = document.querySelectorAll('.accordion-container');
+            accordionContainers.forEach(container => {
+                const buttons = container.querySelectorAll('.accordion-button');
+                buttons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        const content = button.nextElementSibling;
+                        const isActive = content.classList.contains('active');
+                        
+                        container.querySelectorAll('.accordion-content').forEach(c => c.classList.remove('active'));
+                        
+                        if (!isActive) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+
+            // --- CHART.JS LOGIC ---
+            let tcoChartInstance = null;
+            let finopsChartInstance = null;
+            
+            function createTCOChart() {
+                const ctxTCO = document.getElementById('tcoChart');
+                if (!ctxTCO) return;
+
+                if (tcoChartInstance) {
+                    tcoChartInstance.destroy();
+                }
+
+                tcoChartInstance = new Chart(ctxTCO.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Solução A (Compra Barata)', 'Solução B (Compra Cara)'],
+                        datasets: [
+                            {
+                                label: 'Custo de Aquisição (CAPEX)',
+                                data: [10000, 30000],
+                                backgroundColor: '#0d9488', 
+                            },
+                            {
+                                label: 'Custos Ocultos (Suporte, Manutenção, Energia - OPEX)',
+                                data: [35000, 10000],
+                                backgroundColor: '#f97316', 
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                stacked: true,
+                            },
+                            y: {
+                                stacked: true,
+                                title: {
+                                    display: true,
+                                    text: 'Custo Total (R$)'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Exemplo: Análise de TCO (Custo Total de Propriedade)',
+                                font: { size: 16 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    footer: (tooltipItems) => {
+                                        let total = 0;
+                                        tooltipItems[0].chart.data.datasets.forEach(dataset => {
+                                            total += dataset.data[tooltipItems[0].dataIndex];
+                                        });
+                                        return 'TCO Total: R$ ' + total.toLocaleString('pt-BR');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function createFinOpsChart() {
+                const ctxFinOps = document.getElementById('finopsChart');
+                if (!ctxFinOps) return;
+
+                if (finopsChartInstance) {
+                    finopsChartInstance.destroy();
+                }
+
+                finopsChartInstance = new Chart(ctxFinOps.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun'],
+                        datasets: [
+                            {
+                                label: 'Custo Real (Sem FinOps)',
+                                data: [100, 120, 150, 200, 220, 250],
+                                borderColor: '#ef4444', 
+                                backgroundColor: '#fef2f2', 
+                                fill: true,
+                                tension: 0.1
+                            },
+                            {
+                                label: 'Custo Otimizado (Com FinOps)',
+                                data: [100, 110, 105, 120, 115, 125],
+                                borderColor: '#16a34a', 
+                                backgroundColor: '#f0fdf4', 
+                                fill: true,
+                                tension: 0.1
+                            },
+                            {
+                                label: 'Orçamento (Budget)',
+                                data: [130, 130, 130, 130, 130, 130],
+                                borderColor: '#3b82f6', 
+                                borderDash: [5, 5],
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Gasto em Nuvem (R$ mil)'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Exemplo: Impacto do FinOps no Custo de Nuvem',
+                                font: { size: 16 }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // --- FLASHCARD LOGIC ---
+            function displayCard(index) {
+                if (index < 0 || index >= flashcards.length) return;
+
+                const card = flashcards[index];
+                flashcardCard.classList.remove('flipped');
+                
+                flashcardCard.innerHTML = `
+                    <div class="flashcard-inner" id="flashcard-inner">
+                        <div class="flashcard-front">
+                            <span class="text-xs text-gray-500">PERGUNTA ${index + 1}/${flashcards.length}</span>
+                            <p class="flashcard-question mt-2">${card.q}</p>
+                            <span class="text-xs mt-4 text-teal-600">Clique para ver a resposta</span>
+                        </div>
+                        <div class="flashcard-back">
+                            <span class="text-xs opacity-80">RESPOSTA</span>
+                            <p class="flashcard-answer mt-2">${card.a}</p>
+                        </div>
+                    </div>
+                `;
+                
+                currentCardIndex = index;
+                cardCounter.textContent = `Cartão ${currentCardIndex + 1}/${flashcards.length}`;
+                updateNavigationButtons();
+            }
+
+            function updateNavigationButtons() {
+                prevCardBtn.disabled = currentCardIndex === 0;
+                nextCardBtn.disabled = currentCardIndex === flashcards.length - 1;
+            }
+
+            function nextCard() {
+                if (currentCardIndex < flashcards.length - 1) {
+                    displayCard(currentCardIndex + 1);
+                }
+            }
+
+            function prevCard() {
+                if (currentCardIndex > 0) {
+                    displayCard(currentCardIndex - 1);
+                }
+            }
+            
+            function shuffleCards() {
+                shuffleArray(flashcards);
+                currentCardIndex = 0;
+                displayCard(currentCardIndex);
+            }
+
+            // Event Listeners for Flashcards
+            flashcardCard.addEventListener('click', function() {
+                this.classList.toggle('flipped');
+            });
+            nextCardBtn.addEventListener('click', nextCard);
+            prevCardBtn.addEventListener('click', prevCard);
+            shuffleCardsBtn.addEventListener('click', shuffleCards);
+
+            // --- SIMULADO LOGIC ---
+
+            function updateRealtimeScore() {
+                let currentCorrect = 0;
+                let currentAnswered = 0;
+
+                quizData.forEach(q => {
+                    if (answers[q.id]) {
+                        currentAnswered++;
+                        if (answers[q.id] === q.answer) {
+                            currentCorrect++;
+                        }
+                    }
+                });
+
+                const percentage = currentAnswered > 0 ? ((currentCorrect / currentAnswered) * 100).toFixed(1) : 0;
+                document.getElementById('realtime-correct-count').textContent = currentCorrect;
+                document.getElementById('realtime-answered-count').textContent = currentAnswered;
+                document.getElementById('realtime-percentage').textContent = `${percentage}%`;
+            }
+
+            function handleAnswer(qId, selectedValue) {
+                const q = quizData.find(item => item.id === qId);
+                if (!q || answeredStatus[qId]) return;
+
+                answers[qId] = selectedValue;
+                answeredStatus[qId] = true;
+
+                const questionCard = document.getElementById(`question-${qId}`);
+                
+                // Apply feedback and disable inputs for this question
+                questionCard.querySelectorAll('input[type="radio"]').forEach(input => {
+                    const label = input.nextElementSibling;
+                    const isCorrectOption = input.value === q.answer;
+                    const isUserAnswer = input.value === selectedValue;
+                    
+                    label.classList.add('disabled');
+                    input.disabled = true;
+
+                    if (isCorrectOption) {
+                        label.classList.add('correct-answer-feedback');
+                    }
+
+                    if (isUserAnswer && !isCorrectOption) {
+                        label.classList.add('wrong-answer-feedback');
+                    }
+                });
+
+                updateRealtimeScore();
+            }
+
+            function renderQuiz() {
+                quizContainer.innerHTML = '';
+                quizData.forEach((q, qIndex) => {
+                    const questionElement = document.createElement('div');
+                    questionElement.className = 'question-card';
+                    questionElement.id = `question-${q.id}`;
+                    
+                    const isAnswered = answeredStatus[q.id];
+
+                    questionElement.innerHTML = `
+                        <p class="font-bold text-lg mb-3 text-teal-800">Questão ${qIndex + 1}/${quizData.length}:</p>
+                        <p class="mb-4 text-gray-800">${q.question}</p>
+                        <div id="options-q${q.id}">
+                            ${q.options.map((option, oIndex) => {
+                                const isCorrect = option === q.answer;
+                                const isSelected = option === answers[q.id];
+                                let feedbackClass = '';
+                                
+                                if (isAnswered) {
+                                    if (isCorrect) feedbackClass = 'correct-answer-feedback';
+                                    else if (isSelected) feedbackClass = 'wrong-answer-feedback';
+                                }
+
+                                return `
+                                    <input type="radio" id="q${q.id}o${oIndex}" name="q${q.id}" value="${option}" class="option-input hidden" ${isSelected ? 'checked' : ''} ${isAnswered ? 'disabled' : ''}>
+                                    <label for="q${q.id}o${oIndex}" class="option-label text-gray-700 ${isAnswered ? 'disabled' : ''} ${feedbackClass}">
+                                        <span class="font-mono text-teal-600 mr-2">${String.fromCharCode(65 + oIndex)})</span> ${option}
+                                    </label>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                    quizContainer.appendChild(questionElement);
+
+                    // Add change listener to track user answers and give feedback
+                    questionElement.querySelectorAll('input[type="radio"]').forEach(input => {
+                        input.addEventListener('change', (e) => {
+                            handleAnswer(q.id, e.target.value);
+                        });
+                    });
+                });
+                updateRealtimeScore();
+            }
+
+            function submitQuiz() {
+                // This function is now mainly for final display, as scoring is realtime
+                let correctCount = 0;
+                let totalQuestions = quizData.length;
+
+                quizData.forEach(q => {
+                    if (answers[q.id] === q.answer) {
+                        correctCount++;
+                    }
+                });
+
+                const percentage = totalQuestions > 0 ? ((correctCount / totalQuestions) * 100).toFixed(1) : 0;
+                document.getElementById('correct-count-final').textContent = correctCount;
+                document.getElementById('total-count-final').textContent = totalQuestions;
+                document.getElementById('score-percentage-final').textContent = `${percentage}%`;
+                resultsDisplay.classList.remove('hidden');
+
+                resultsDisplay.scrollIntoView({ behavior: 'smooth' });
+            }
+
+            function resetQuiz() {
+                // Clear state
+                for (const key in answers) delete answers[key];
+                for (const key in answeredStatus) delete answeredStatus[key];
+
+                resultsDisplay.classList.add('hidden');
+                
+                // Re-render quiz to ensure fresh state
+                renderQuiz();
+                updateRealtimeScore();
+            }
+
+            submitQuizBtn.addEventListener('click', submitQuiz);
+            resetQuizBtn.addEventListener('click', resetQuiz);
+
+            // --- INITIALIZATION ---
+            createTCOChart();
+            createFinOpsChart();
+            renderQuiz();
+            displayCard(0); 
+        });
+    </script>
+</body>
+</html>
